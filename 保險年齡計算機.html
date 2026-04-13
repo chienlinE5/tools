@@ -1,0 +1,201 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>保險年齡計算機</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    background: #f9f9f8;
+    color: #1a1a1a;
+    padding: 2rem 1rem;
+    min-height: 100vh;
+  }
+  .container { max-width: 480px; margin: 0 auto; }
+  h1 {
+    font-size: 20px;
+    font-weight: 500;
+    margin-bottom: 1.5rem;
+    color: #1a1a1a;
+  }
+  .field { margin-bottom: 1.25rem; }
+  label {
+    display: block;
+    font-size: 13px;
+    color: #666;
+    margin-bottom: 6px;
+  }
+  input[type="date"] {
+    width: 100%;
+    padding: 10px 12px;
+    font-size: 15px;
+    border: 0.5px solid #ddd;
+    border-radius: 8px;
+    background: #fff;
+    color: #1a1a1a;
+    outline: none;
+  }
+  input[type="date"]:focus {
+    border-color: #999;
+  }
+  .result-card {
+    background: #f1efe8;
+    border-radius: 12px;
+    padding: 1.25rem;
+    margin-top: 1.5rem;
+  }
+  .result-main {
+    display: flex;
+    gap: 16px;
+    flex-wrap: wrap;
+  }
+  .metric { flex: 1; min-width: 120px; }
+  .metric-label {
+    font-size: 12px;
+    color: #888;
+    margin-bottom: 4px;
+  }
+  .metric-value {
+    font-size: 32px;
+    font-weight: 500;
+    color: #1a1a1a;
+  }
+  .metric-unit {
+    font-size: 15px;
+    color: #666;
+  }
+  .badge {
+    display: inline-block;
+    font-size: 11px;
+    padding: 2px 8px;
+    border-radius: 4px;
+    margin-left: 6px;
+    vertical-align: middle;
+  }
+  .badge-add { background: #faeeda; color: #854f0b; }
+  .badge-same { background: #eaf3de; color: #3b6d11; }
+  .detail {
+    font-size: 13px;
+    color: #666;
+    margin-top: 12px;
+    padding-top: 12px;
+    border-top: 0.5px solid #ccc;
+    line-height: 1.8;
+  }
+  .empty {
+    font-size: 14px;
+    color: #aaa;
+    padding: 1rem 0;
+  }
+  .footer {
+    margin-top: 2rem;
+    font-size: 12px;
+    color: #bbb;
+    text-align: center;
+  }
+</style>
+</head>
+<body>
+<div class="container">
+  <h1>保險年齡計算機</h1>
+
+  <div class="field">
+    <label>客戶生日</label>
+    <input type="date" id="birthdate" />
+  </div>
+
+  <div class="field">
+    <label>計算基準日（預設今天）</label>
+    <input type="date" id="calcdate" />
+  </div>
+
+  <div id="result-area">
+    <p class="empty">輸入生日後自動計算</p>
+  </div>
+
+  <p class="footer">保險年齡以足歲為基礎，距上次生日超過6個月則加1歲</p>
+</div>
+
+<script>
+  const bd = document.getElementById('birthdate');
+  const cd = document.getElementById('calcdate');
+  const area = document.getElementById('result-area');
+
+  const today = new Date();
+  const pad = n => String(n).padStart(2, '0');
+  cd.value = `${today.getFullYear()}-${pad(today.getMonth()+1)}-${pad(today.getDate())}`;
+
+  function calcInsuranceAge(birth, calc) {
+    let age = calc.getFullYear() - birth.getFullYear();
+    const bMonth = birth.getMonth();
+    const bDay = birth.getDate();
+
+    const birthdayThisYear = new Date(calc.getFullYear(), bMonth, bDay);
+    let lastBirthday;
+    if (birthdayThisYear <= calc) {
+      lastBirthday = birthdayThisYear;
+    } else {
+      lastBirthday = new Date(calc.getFullYear() - 1, bMonth, bDay);
+      age--;
+    }
+
+    const msPerDay = 1000 * 60 * 60 * 24;
+    const daysSince = Math.round((calc - lastBirthday) / msPerDay);
+
+    const halfYear = new Date(lastBirthday.getFullYear(), lastBirthday.getMonth() + 6, lastBirthday.getDate());
+    const addOne = calc > halfYear;
+    const insuranceAge = addOne ? age + 1 : age;
+
+    const halfYearStr = `${halfYear.getFullYear()}/${pad(halfYear.getMonth()+1)}/${pad(halfYear.getDate())}`;
+    const lastBdStr = `${lastBirthday.getFullYear()}/${pad(lastBirthday.getMonth()+1)}/${pad(lastBirthday.getDate())}`;
+
+    return { age, insuranceAge, addOne, daysSince, halfYearStr, lastBdStr };
+  }
+
+  function update() {
+    if (!bd.value || !cd.value) {
+      area.innerHTML = '<p class="empty">輸入生日後自動計算</p>';
+      return;
+    }
+    const birth = new Date(bd.value);
+    const calc = new Date(cd.value);
+    if (isNaN(birth) || isNaN(calc) || birth >= calc) {
+      area.innerHTML = '<p class="empty">請確認日期輸入正確</p>';
+      return;
+    }
+
+    const r = calcInsuranceAge(birth, calc);
+    const badge = r.addOne
+      ? `<span class="badge badge-add">+1歲</span>`
+      : `<span class="badge badge-same">不加歲</span>`;
+
+    area.innerHTML = `
+      <div class="result-card">
+        <div class="result-main">
+          <div class="metric">
+            <p class="metric-label">實際年齡（足歲）</p>
+            <p class="metric-value">${r.age} <span class="metric-unit">歲</span></p>
+          </div>
+          <div class="metric">
+            <p class="metric-label">保險年齡</p>
+            <p class="metric-value">${r.insuranceAge} <span class="metric-unit">歲</span>${badge}</p>
+          </div>
+        </div>
+        <div class="detail">
+          上次生日：${r.lastBdStr}<br>
+          距上次生日：${r.daysSince} 天<br>
+          超過6個月臨界日：${r.halfYearStr}<br>
+          ${r.addOne
+            ? '已超過6個月 → 保險年齡 = 足歲 + 1'
+            : '未超過6個月 → 保險年齡 = 足歲'}
+        </div>
+      </div>`;
+  }
+
+  bd.addEventListener('input', update);
+  cd.addEventListener('input', update);
+</script>
+</body>
+</html>
